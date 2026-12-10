@@ -5,8 +5,10 @@ A relational database and Python CLI CRUD application for managing campus equipm
 ## Repository Structure
 
 - `sql/setup_db.sql` — MariaDB/MySQL schema (`CampusLoanDB`), `trg_equipment_condition_hist` trigger, and sample seed data.
-- `src/loan_tui.py` — Built-in `curses` TUI application (no extra TUI dependencies).
-- `src/loan_crud_cli.py` — Interactive command-line CRUD application.
+- `CMakeLists.txt` — CMake build configuration (fetches FTXUI `v5.0.0` and links `libmariadb`).
+- `src/main.cpp` — C++20 FTXUI TUI application.
+- `src/loan_tui.py` — Built-in `curses` TUI application (Python).
+- `src/loan_crud_cli.py` — Interactive command-line CRUD application (Python).
 - `requirements.txt` — Python dependencies (`mysql-connector-python`, `textual`).
 
 ## Database Schema (3NF)
@@ -28,15 +30,10 @@ A relational database and Python CLI CRUD application for managing campus equipm
    mysql -u root -p < sql/setup_db.sql
    ```
 
-2. **Install Python dependencies**:
+2. **Build and run the C++ FTXUI application**:
    ```bash
-   pip install -r requirements.txt
+   sudo apt install libmariadb-dev cmake g++
+   cmake -B build
+   cmake --build build -j
+   ./build/campus_loan_tui
    ```
-
-3. **Configure database credentials** in `src/loan_crud_cli.py` (`DB_CONFIG`) if your MySQL/MariaDB user or password differs from `root` with an empty password.
-
-4. **Run the TUI or CLI application**:
-   ```bash
-   python3 src/loan_tui.py
-   ```
-   *(Or use the plain CLI: `python3 src/loan_crud_cli.py`)*
