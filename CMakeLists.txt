@@ -4,14 +4,7 @@ project(CampusLoanTUI LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include(FetchContent)
-
-FetchContent_Declare(
-    ftxui
-    GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI
-    GIT_TAG v5.0.0
-)
-FetchContent_MakeAvailable(ftxui)
+add_subdirectory(lib/FTXUI)
 
 find_path(MARIADB_INCLUDE_DIR mysql.h
     PATH_SUFFIXES mariadb mysql
