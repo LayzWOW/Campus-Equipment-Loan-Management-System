@@ -6,7 +6,7 @@ A relational database and Python CLI CRUD application for managing campus equipm
 
 - `sql/setup_db.sql` — MariaDB/MySQL schema (`CampusLoanDB`), `trg_equipment_condition_hist` trigger, and sample seed data.
 - `src/loan_crud_cli.py` — Interactive command-line CRUD application.
-- `requirements.txt` — Python dependencies (`mysql-connector-python`).
+- `requirements.txt` — Python dependencies (`mysql-connector-python`, `textual`).
 
 ## Database Schema (3NF)
 
