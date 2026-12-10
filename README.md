@@ -5,6 +5,7 @@ A relational database and Python CLI CRUD application for managing campus equipm
 ## Repository Structure
 
 - `sql/setup_db.sql` — MariaDB/MySQL schema (`CampusLoanDB`), `trg_equipment_condition_hist` trigger, and sample seed data.
+- `src/loan_tui.py` — Built-in `curses` TUI application (no extra TUI dependencies).
 - `src/loan_crud_cli.py` — Interactive command-line CRUD application.
 - `requirements.txt` — Python dependencies (`mysql-connector-python`, `textual`).
 
@@ -34,7 +35,8 @@ A relational database and Python CLI CRUD application for managing campus equipm
 
 3. **Configure database credentials** in `src/loan_crud_cli.py` (`DB_CONFIG`) if your MySQL/MariaDB user or password differs from `root` with an empty password.
 
-4. **Run the CLI application**:
+4. **Run the TUI or CLI application**:
    ```bash
-   python3 src/loan_crud_cli.py
+   python3 src/loan_tui.py
    ```
+   *(Or use the plain CLI: `python3 src/loan_crud_cli.py`)*
