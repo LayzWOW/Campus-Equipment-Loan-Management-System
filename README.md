@@ -7,8 +7,6 @@ A relational database and Python CLI CRUD application for managing campus equipm
 - `sql/setup_db.sql` — MariaDB/MySQL schema (`CampusLoanDB`), `trg_equipment_condition_hist` trigger, and sample seed data.
 - `CMakeLists.txt` — CMake build configuration (fetches FTXUI `v5.0.0` and links `libmariadb`).
 - `src/main.cpp` — C++20 FTXUI TUI application.
-- `src/loan_tui.py` — Built-in `curses` TUI application (Python).
-- `src/loan_crud_cli.py` — Interactive command-line CRUD application (Python).
 - `requirements.txt` — Python dependencies (`mysql-connector-python`, `textual`).
 
 ## Database Schema (3NF)
