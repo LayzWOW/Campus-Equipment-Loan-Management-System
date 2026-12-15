@@ -1065,7 +1065,7 @@ int main() {
 
     auto report_dropdown = Dropdown(&report_names, &selected_report);
     auto actions_row =
-        Container::Horizontal({btn_list, btn_add,
+        Container::Horizontal({btn_toggle_sidebar, btn_list, btn_add,
                                btn_update, btn_delete, btn_hist,
                                Maybe(report_dropdown, &is_reports_mode)});
     auto btn_submit = Button("Submit", submit_form, btn_opt);
@@ -1074,9 +1074,8 @@ int main() {
     auto modal_full = Container::Vertical({modal_container, modal_buttons});
 
     auto menu_maybe = Maybe(menu, &sidebar_open);
-    auto sidebar_container = Container::Vertical({btn_toggle_sidebar, menu_maybe});
     auto main_container = Container::Vertical({
-        Container::Horizontal({sidebar_container, actions_row}),
+        Container::Horizontal({menu_maybe, actions_row}),
         modal_full,
     });
 
@@ -1087,19 +1086,12 @@ int main() {
         auto header =
             text(" Campus Equipment Loan Management System (C++ / FTXUI) ") |
             bold | color(Color::Cyan);
-        auto sidebar =
-            sidebar_open
-                ? vbox({
-                      hbox({text("Modules") | bold | color(Color::Yellow) | flex,
-                            btn_toggle_sidebar->Render()}),
-                      separator(),
-                      menu->Render(),
-                  }) |
-                      borderRounded | size(WIDTH, EQUAL, 34)
-                : vbox({
-                      btn_toggle_sidebar->Render(),
-                  }) |
-                      borderRounded | size(WIDTH, EQUAL, 10);
+        auto sidebar = vbox({
+                           text("Modules") | bold | color(Color::Yellow),
+                           separator(),
+                           menu->Render(),
+                       }) |
+                       borderRounded | size(WIDTH, EQUAL, 34);
 
         auto content =
             vbox({
