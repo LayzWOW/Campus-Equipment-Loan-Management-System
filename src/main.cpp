@@ -220,14 +220,20 @@ int main() {
         "3. Officers",
         "4. Loans & Loan Items",
         "5. Equipment Types",
-        "6. Report: Borrowers (2bi)",
-        "7. Report: Equipment (2bii)",
-        "8. Report: Loans (2biii)",
-        "9. Report: Overdue (2biv)",
-        "10. Report: Summary (2bv)",
+        "6. Reports (2b)",
         "0. Exit",
     };
     int selected_module = 0;
+    std::vector<std::string> report_names = {
+        "2(b)(i) Borrowers Summary",
+        "2(b)(ii) Equipment Details",
+        "2(b)(iii) Loan Records",
+        "2(b)(iv) Overdue Items",
+        "2(b)(v) Quarterly & Annual",
+    };
+    int selected_report = 0;
+    int last_report = -1;
+    bool is_reports_mode = false;
 
     std::string status_msg = "Ready. Use arrow keys / Tab to navigate.";
     bool status_is_error = false;
@@ -935,18 +941,23 @@ int main() {
             load_loans();
         else if (selected_module == 4)
             load_types();
-        else if (selected_module == 5)
-            load_report_2bi();
-        else if (selected_module == 6)
-            load_report_2bii();
-        else if (selected_module == 7)
-            load_report_2biii();
-        else if (selected_module == 8)
-            load_report_2biv();
-        else if (selected_module == 9)
-            load_report_2bv();
-        else if (selected_module == 10)
+        else if (selected_module == 5) {
+            is_reports_mode = true;
+            last_report = selected_report;
+            if (selected_report == 0)
+                load_report_2bi();
+            else if (selected_report == 1)
+                load_report_2bii();
+            else if (selected_report == 2)
+                load_report_2biii();
+            else if (selected_report == 3)
+                load_report_2biv();
+            else if (selected_report == 4)
+                load_report_2bv();
+        } else if (selected_module == 6)
             screen.ExitLoopClosure()();
+        if (selected_module != 5)
+            is_reports_mode = false;
     };
 
     MenuOption menu_opt;
@@ -961,7 +972,7 @@ int main() {
     };
     menu_opt.on_change = load_selected_module;
     menu_opt.on_enter = [&] {
-        if (selected_module == 10)
+        if (selected_module == 6)
             screen.ExitLoopClosure()();
         else
             load_selected_module();
@@ -1028,7 +1039,7 @@ int main() {
             else if (selected_module == 4)
                 open_form(502, "Update Equipment Type",
                           {"TypeID", "New TypeName", "New StandardLoanDays"});
-            else if (selected_module == 9)
+            else if (selected_module == 5 && selected_report == 4)
                 open_form(601, "Report 2(b)(v) Date Range",
                           {"StartDate (YYYY-MM-DD)", "EndDate (YYYY-MM-DD)"});
         },
@@ -1052,9 +1063,11 @@ int main() {
 
     auto btn_hist = Button("History", [&] { load_equipment_hist(); }, btn_opt);
 
+    auto report_dropdown = Dropdown(&report_names, &selected_report);
     auto actions_row =
         Container::Horizontal({btn_toggle_sidebar, btn_list, btn_add,
-                               btn_update, btn_delete, btn_hist});
+                               btn_update, btn_delete, btn_hist,
+                               Maybe(report_dropdown, &is_reports_mode)});
     auto btn_submit = Button("Submit", submit_form, btn_opt);
     auto btn_cancel = Button("Cancel", [&] { modal.active = false; }, btn_opt);
     auto modal_buttons = Container::Horizontal({btn_submit, btn_cancel});
@@ -1067,6 +1080,9 @@ int main() {
     });
 
     auto renderer = Renderer(main_container, [&] {
+        if (is_reports_mode && selected_report != last_report) {
+            load_selected_module();
+        }
         auto header =
             text(" Campus Equipment Loan Management System (C++ / FTXUI) ") |
             bold | color(Color::Cyan);
