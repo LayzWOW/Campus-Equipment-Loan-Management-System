@@ -1,28 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
-project(CampusLoanTUI LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 20)
+project(CampusLoan CXX)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
+set(FTXUI_BUILD_EXAMPLES OFF CACHE BOOL "")
+set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "")
 add_subdirectory(lib/FTXUI)
-
-find_path(MARIADB_INCLUDE_DIR mysql.h
-    PATH_SUFFIXES mariadb mysql
-)
-find_library(MARIADB_LIBRARY
-    NAMES mariadb mariadbclient mysqlclient
-)
-
-if(NOT MARIADB_INCLUDE_DIR OR NOT MARIADB_LIBRARY)
-    message(FATAL_ERROR "MariaDB/MySQL C client library not found. Install libmariadb-dev (e.g. sudo apt install libmariadb-dev).")
-endif()
-
-add_executable(campus_loan_tui src/main.cpp)
-target_include_directories(campus_loan_tui PRIVATE ${MARIADB_INCLUDE_DIR})
-target_link_libraries(campus_loan_tui
-    PRIVATE
-        ftxui::screen
-        ftxui::dom
-        ftxui::component
-        ${MARIADB_LIBRARY}
-)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(DB REQUIRED IMPORTED_TARGET libmariadb)
+add_executable(campus_loan src/main.cpp)
+target_link_libraries(campus_loan PRIVATE ftxui::component ftxui::dom ftxui::screen PkgConfig::DB)

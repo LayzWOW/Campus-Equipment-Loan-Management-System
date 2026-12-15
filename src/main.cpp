@@ -1,5 +1,4 @@
 #include <mysql.h>
-
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
@@ -182,13 +181,21 @@ Element render_table_view(const QueryResult &data, const std::string &title) {
             text("(no records)") | dim,
         });
     }
+    auto pad_row = [](const std::vector<std::string> &row) {
+        std::vector<std::string> out;
+        out.reserve(row.size());
+        for (const auto &c : row) out.push_back(" " + c + " ");
+        return out;
+    };
     std::vector<std::vector<std::string>> table_data;
-    table_data.push_back(data.headers);
+    table_data.push_back(pad_row(data.headers));
     for (const auto &r : data.rows) {
-        table_data.push_back(r);
+        table_data.push_back(pad_row(r));
     }
     Table table(table_data);
     table.SelectAll().Border(LIGHT);
+    table.SelectAll().SeparatorVertical(LIGHT);
+    table.SelectRow(0).Border(LIGHT);
     table.SelectRow(0).Decorate(bold);
     table.SelectRow(0).DecorateCells(color(Color::Cyan));
 
@@ -510,9 +517,7 @@ int main() {
         modal.active = false;
     };
 
-    auto menu = Menu(&modules, &selected_module);
-
-    auto btn_list = Button("List", [&] {
+    auto load_selected_module = [&] {
         if (selected_module == 0)
             load_borrowers();
         else if (selected_module == 1)
@@ -525,7 +530,41 @@ int main() {
             load_types();
         else if (selected_module == 5)
             screen.ExitLoopClosure()();
-    });
+    };
+
+    MenuOption menu_opt;
+    menu_opt.entries_option.transform = [](const EntryState& state) {
+        std::string prefix = (state.active || state.focused) ? "> " : "  ";
+        auto elem = text(prefix + state.label);
+        if (state.active)
+            elem = elem | bold | color(Color::Cyan);
+        else if (state.focused)
+            elem = elem | color(Color::Yellow);
+        return elem;
+    };
+    menu_opt.on_change = load_selected_module;
+    menu_opt.on_enter = [&] {
+        if (selected_module == 5)
+            screen.ExitLoopClosure()();
+        else
+            load_selected_module();
+    };
+    auto menu = Menu(&modules, &selected_module, menu_opt);
+
+    ButtonOption btn_opt;
+    btn_opt.transform = [](const EntryState& s) {
+        auto elem = text(" " + s.label + " ");
+        if (s.focused)
+            elem = elem | bold | color(Color::Yellow);
+        return elem | borderRounded;
+    };
+
+    bool sidebar_open = true;
+    std::string sidebar_btn_label = "Menu";
+    auto btn_toggle_sidebar = Button(
+        &sidebar_btn_label, [&] { sidebar_open = !sidebar_open; }, btn_opt);
+
+    auto btn_list = Button("List", load_selected_module, btn_opt);
 
     auto btn_add = Button("Add", [&] {
         if (selected_module == 0)
@@ -548,7 +587,7 @@ int main() {
         else if (selected_module == 4)
             open_form(501, "Add Equipment Type",
                       {"TypeID", "TypeName", "StandardLoanDays"});
-    });
+    }, btn_opt);
 
     auto btn_update = Button("Update / Return", [&] {
         if (selected_module == 0)
@@ -568,7 +607,7 @@ int main() {
         else if (selected_module == 4)
             open_form(502, "Update Equipment Type",
                       {"TypeID", "New TypeName", "New StandardLoanDays"});
-    });
+    }, btn_opt);
 
     auto btn_delete = Button("Delete", [&] {
         if (selected_module == 0)
@@ -581,20 +620,20 @@ int main() {
             open_form(403, "Delete Loan", {"LoanID"});
         else if (selected_module == 4)
             open_form(503, "Delete Equipment Type", {"TypeID"});
-    });
+    }, btn_opt);
 
-    auto btn_hist = Button("History", [&] { load_equipment_hist(); });
-    auto btn_quit = Button("Quit", screen.ExitLoopClosure());
+    auto btn_hist = Button("History", [&] { load_equipment_hist(); }, btn_opt);
 
     auto actions_row = Container::Horizontal(
-        {btn_list, btn_add, btn_update, btn_delete, btn_hist, btn_quit});
-    auto btn_submit = Button("Submit", submit_form);
-    auto btn_cancel = Button("Cancel", [&] { modal.active = false; });
+        {btn_toggle_sidebar, btn_list, btn_add, btn_update, btn_delete, btn_hist});
+    auto btn_submit = Button("Submit", submit_form, btn_opt);
+    auto btn_cancel = Button("Cancel", [&] { modal.active = false; }, btn_opt);
     auto modal_buttons = Container::Horizontal({btn_submit, btn_cancel});
     auto modal_full = Container::Vertical({modal_container, modal_buttons});
 
+    auto menu_maybe = Maybe(menu, &sidebar_open);
     auto main_container = Container::Vertical({
-        Container::Horizontal({menu, actions_row}),
+        Container::Horizontal({menu_maybe, actions_row}),
         modal_full,
     });
 
@@ -607,7 +646,7 @@ int main() {
                            separator(),
                            menu->Render(),
                        }) |
-                       border | size(WIDTH, EQUAL, 34);
+                       borderRounded | size(WIDTH, EQUAL, 34);
 
         auto content =
             vbox({
@@ -615,15 +654,16 @@ int main() {
                 separator(),
                 render_table_view(current_table, current_title) | flex,
             }) |
-            border | flex;
+            borderRounded | flex;
 
         auto status_bar = text(" " + status_msg) |
                           color(status_is_error ? Color::Red : Color::Green) |
-                          border;
+                          borderRounded;
 
+        auto main_area = sidebar_open ? hbox({sidebar, content}) | flex : content;
         auto base = vbox({
             header,
-            hbox({sidebar, content}) | flex,
+            main_area,
             status_bar,
         });
 
@@ -632,7 +672,7 @@ int main() {
             for (size_t i = 0; i < modal.labels.size(); ++i) {
                 form_rows.push_back(hbox({
                     text(modal.labels[i] + ": ") | size(WIDTH, EQUAL, 36),
-                    modal_inputs[i]->Render() | border | flex,
+                    modal_inputs[i]->Render() | borderRounded | flex,
                 }));
             }
             auto dialog =
@@ -643,7 +683,7 @@ int main() {
                     separator(),
                     modal_buttons->Render(),
                 }) |
-                border | size(WIDTH, GREATER_THAN, 60) | clear_under | center;
+                borderRounded | size(WIDTH, GREATER_THAN, 60) | clear_under | center;
             return dbox({base, dialog});
         }
 

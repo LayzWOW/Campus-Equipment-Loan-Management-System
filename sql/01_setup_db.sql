@@ -90,6 +90,10 @@ CREATE TABLE LOAN_ITEM (
     ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
+CREATE INDEX idx_loan_loandate ON LOAN(LoanDate);
+CREATE INDEX idx_loan_item_status ON LOAN_ITEM(ReturnDate, DueDate);
+CREATE INDEX idx_equipment_avail ON EQUIPMENT(AvailabilityStatus);
+
 DELIMITER //
 CREATE TRIGGER trg_equipment_condition_hist
 BEFORE UPDATE ON EQUIPMENT
@@ -150,8 +154,8 @@ FOR EACH ROW
     INSERT INTO EQUIPMENT VALUES
     ('EQ01', 'SN-LAP-101', 'Lenovo ThinkPad T14', 'Good', 'Available', 'T01'),
     ('EQ02', 'SN-LAP-102', 'ASUS VivoBook Pro 15', 'Good', 'On Loan', 'T01'),
-    ('EQ03', 'SN-LAP-103', 'Dell Latitude 5440', 'Fair', 'Available', 'T01'),
-    ('EQ04', 'SN-PRJ-201', 'Epson EB-X51', 'Good', 'On Loan', 'T02'),
+    ('EQ03', 'SN-LAP-103', 'Dell Latitude 5440', 'Fair', 'On Loan', 'T01'),
+    ('EQ04', 'SN-PRJ-201', 'Epson EB-X51', 'Good', 'Available', 'T02'),
     ('EQ05', 'SN-PRJ-202', 'BenQ MW560', 'Good', 'Available', 'T02'),
     ('EQ06', 'SN-CAM-301', 'Canon EOS 90D', 'Good', 'On Loan', 'T03'),
     ('EQ07', 'SN-CAM-302', 'Sony Alpha a6400', 'Fair', 'Available', 'T03'),
@@ -165,8 +169,8 @@ FOR EACH ROW
     ('L002', '2026-05-10', 'B006', 'OFF02'), -- Q2
     ('L003', '2026-08-22', 'B002', 'OFF03'), -- Q3
     ('L004', '2026-11-18', 'B003', 'OFF01'), -- Q4 (overdue items)
-    ('L005', '2026-12-03', 'B007', 'OFF04'), -- Q4 (partial return: EQ04 returned, EQ02 still out)
-    ('L006', '2026-12-07', 'B004', 'OFF02'); -- Q4 (active loan: EQ06, EQ09)
+    ('L005', '2026-12-03', 'B007', 'OFF04'), -- Q4 (partial return: EQ04 returned, EQ03 still out)
+    ('L006', '2026-12-11', 'B004', 'OFF02'); -- Q4 (active loan: EQ06)
 
     -- Loan Items (completed loans, overdue unreturned items, and partial return in L005)
     INSERT INTO LOAN_ITEM VALUES
@@ -176,6 +180,5 @@ FOR EACH ROW
     ('L004', 'EQ02', '2026-11-25', NULL, NULL), -- Overdue (due Nov 25, not returned)
     ('L004', 'EQ09', '2026-11-20', NULL, NULL), -- Overdue (due Nov 20, not returned)
     ('L005', 'EQ04', '2026-12-06', '2026-12-05', 'Good'), -- Returned part of multi-item loan
-    ('L005', 'EQ02', '2026-12-10', NULL, NULL), -- Still out on L005
-    ('L006', 'EQ06', '2026-12-12', NULL, NULL), -- Active loan
-    ('L006', 'EQ09', '2026-12-09', NULL, NULL); -- Active loan
+    ('L005', 'EQ03', '2026-12-10', NULL, NULL), -- Still out on L005 (overdue)
+    ('L006', 'EQ06', '2026-12-16', NULL, NULL); -- Active loan (not overdue yet)

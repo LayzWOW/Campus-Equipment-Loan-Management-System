@@ -1,38 +1,28 @@
 # Campus Equipment Loan Management System
 
-A relational database and Python CLI CRUD application for managing campus equipment loans, borrowers (students and staff), officers, equipment types, and equipment condition history.
+## 1. Load the database (MariaDB server running, inside sql/)
+    sudo mysql < 01_setup_db.sql
+    sudo mysql CampusLoanDB < 03_reports_2b.sql
 
-## Repository Structure
+`01` resets the database, so run it again for a fresh start.
+`01` already creates the history table and trigger, so `02` stops with
+"table already exists". To still run its test query:
 
-- `sql/setup_db.sql` — MariaDB/MySQL schema (`CampusLoanDB`), `trg_equipment_condition_hist` trigger, and sample seed data.
-- `CMakeLists.txt` — CMake build configuration (uses vendored FTXUI in `lib/FTXUI` and links `libmariadb`).
-- `lib/FTXUI/` — Vendored FTXUI `v5.0.0` library for offline builds.
-- `src/main.cpp` — C++20 FTXUI TUI application.
-- `requirements.txt` — Python dependencies (`mysql-connector-python`, `textual`).
+    sudo mysql --force CampusLoanDB < 02_time_variant_1c.sql
 
-## Database Schema (3NF)
+(`--force` carries on past the errors.)
 
-- `BORROWER` (`BorrowerID`, `BorrowerName`, `BorrowerEmail`, `BorrowerPhone`, `BorrowerType`)
-  - `STUDENT` (`BorrowerID`, `Programme`, `StudyYear`)
-  - `STAFF` (`BorrowerID`, `Department`, `OfficeExtension`)
-- `OFFICER` (`OfficerID`, `OfficerName`, `OfficerEmail`)
-- `EQUIPMENT_TYPE` (`TypeID`, `TypeName`, `StandardLoanDays`)
-- `EQUIPMENT` (`EquipmentID`, `SerialNumber`, `Model`, `ConditionStatus`, `AvailabilityStatus`, `TypeID`)
-- `Equipment_Hist` (`HistID`, `EquipmentID`, `OldConditionStatus`, `ChangedAt`) — populated automatically by `trg_equipment_condition_hist` on `ConditionStatus` updates.
-- `LOAN` (`LoanID`, `LoanDate`, `BorrowerID`, `OfficerID`)
-- `LOAN_ITEM` (`LoanID`, `EquipmentID`, `DueDate`, `ReturnDate`, `ReturnCondition`)
+`04` adds loan L007, so run it once per fresh setup.
+`05` is the two terminal locking demo: paste it step by step into two sessions.
+Running it as a file only runs the Session 1 lines.
 
-## Setup & Usage
+## 2. Run the app
+    sudo ./bin/campus_loan_linux_x86_64
 
-1. **Initialize the database** (MariaDB / MySQL):
-   ```bash
-   mysql -u root -p < sql/setup_db.sql
-   ```
+## 3. Or build it yourself (Ubuntu/Debian, needs internet the first time)
+    sudo apt install g++ cmake git pkg-config libmariadb-dev libmariadb-dev-compat mariadb-server
+    cmake -B build
+    cmake --build build
+    sudo ./build/campus_loan
 
-2. **Build and run the C++ FTXUI application**:
-   ```bash
-   sudo apt install libmariadb-dev cmake g++
-   cmake -B build
-   cmake --build build -j
-   ./build/campus_loan_tui
-   ```
+The app connects to localhost as root with an empty password (see DbConfig in src/main.cpp).
