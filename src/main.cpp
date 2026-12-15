@@ -4,7 +4,6 @@
 #include <ftxui/dom/table.hpp>
 #include <mysql.h>
 
-#include <cctype>
 #include <string>
 #include <vector>
 
