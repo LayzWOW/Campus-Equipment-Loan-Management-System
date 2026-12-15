@@ -46,7 +46,7 @@ cmake --build build -j$(sysctl -n hw.ncpu)
    ```bash
    pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-pkgconf mingw-w64-x86_64-libmariadbclient
    cmake -B build -G "MinGW Makefiles"
-   cmake --build build -j%NUMBER_OF_PROCESSORS%
+   cmake --build build -j$NUMBER_OF_PROCESSORS
    ./build/campus_loan.exe
    ```
 
