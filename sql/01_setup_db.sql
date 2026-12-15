@@ -43,7 +43,7 @@ CREATE TABLE EQUIPMENT_TYPE (
 CREATE TABLE EQUIPMENT (
     EquipmentID VARCHAR(10) PRIMARY KEY,
     SerialNumber VARCHAR(50) NOT NULL UNIQUE,
-    Model VARCHAR(100) NOT NULL,
+    Model VARCHAR(500) NOT NULL,
     ConditionStatus VARCHAR(20) NOT NULL,
     AvailabilityStatus ENUM('Available', 'On Loan') NOT NULL DEFAULT 'Available',
     TypeID VARCHAR(10) NOT NULL,
