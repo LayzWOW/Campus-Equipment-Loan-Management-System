@@ -214,8 +214,17 @@ int main() {
     DbClient db;
 
     std::vector<std::string> modules = {
-        "1. Borrowers (Student / Staff)", "2. Equipment Items", "3. Officers",
-        "4. Loans & Loan Items",          "5. Equipment Types", "0. Exit",
+        "1. Borrowers (Student / Staff)",
+        "2. Equipment Items",
+        "3. Officers",
+        "4. Loans & Loan Items",
+        "5. Equipment Types",
+        "6. Report: Borrowers (2bi)",
+        "7. Report: Equipment (2bii)",
+        "8. Report: Loans (2biii)",
+        "9. Report: Overdue (2biv)",
+        "10. Report: Summary (2bv)",
+        "0. Exit",
     };
     int selected_module = 0;
 
@@ -251,7 +260,7 @@ int main() {
         current_title = "Equipment Items";
         current_table = db.select(
             "SELECT e.EquipmentID, e.SerialNumber, e.Model, e.ConditionStatus, "
-            "e.AvailabilityStatus, e.TypeID, t.TypeName "
+            "e.AvailabilityStatus, e.TypeID, t.TypeName, t.StandardLoanDays "
             "FROM EQUIPMENT e "
             "JOIN EQUIPMENT_TYPE t ON e.TypeID = t.TypeID "
             "ORDER BY e.EquipmentID");
@@ -262,6 +271,83 @@ int main() {
         current_title = "Equipment Condition History";
         current_table =
             db.select("SELECT * FROM Equipment_Hist ORDER BY HistID DESC");
+        set_status(current_table);
+    };
+
+    auto load_report_2bi = [&]() {
+        current_title = "Report 2(b)(i): Registered Borrowers Summary";
+        current_table = db.select(
+            "SELECT b.BorrowerType, b.BorrowerID, b.BorrowerName, "
+            "COUNT(DISTINCT l.LoanID) AS TotalLoans, "
+            "COUNT(DISTINCT CASE WHEN li.ReturnDate IS NULL AND li.LoanID IS NOT NULL THEN l.LoanID END) AS ActiveLoans, "
+            "COUNT(CASE WHEN li.ReturnDate IS NULL AND li.EquipmentID IS NOT NULL THEN 1 END) AS ItemsBorrowed "
+            "FROM BORROWER b "
+            "LEFT JOIN LOAN l ON b.BorrowerID = l.BorrowerID "
+            "LEFT JOIN LOAN_ITEM li ON l.LoanID = li.LoanID "
+            "GROUP BY b.BorrowerType, b.BorrowerID, b.BorrowerName "
+            "ORDER BY b.BorrowerType, b.BorrowerID");
+        set_status(current_table);
+    };
+
+    auto load_report_2bii = [&]() {
+        current_title = "Report 2(b)(ii): Equipment Details & Availability";
+        current_table = db.select(
+            "SELECT e.EquipmentID, e.Model, t.TypeName AS EquipmentType, "
+            "e.ConditionStatus AS CurrentCondition, t.StandardLoanDays, "
+            "e.AvailabilityStatus "
+            "FROM EQUIPMENT e "
+            "JOIN EQUIPMENT_TYPE t ON e.TypeID = t.TypeID "
+            "ORDER BY e.EquipmentID");
+        set_status(current_table);
+    };
+
+    auto load_report_2biii = [&]() {
+        current_title = "Report 2(b)(iii): Loan Records & Return Details";
+        current_table = db.select(
+            "SELECT l.LoanID, l.LoanDate, b.BorrowerName, "
+            "o.OfficerName AS ProcessingOfficer, e.EquipmentID, e.Model, "
+            "li.DueDate, COALESCE(CAST(li.ReturnDate AS CHAR), 'Not Returned') AS ReturnDate, "
+            "COALESCE(li.ReturnCondition, '-') AS ReturnCondition "
+            "FROM LOAN l "
+            "JOIN BORROWER b ON l.BorrowerID = b.BorrowerID "
+            "JOIN OFFICER o ON l.OfficerID = o.OfficerID "
+            "JOIN LOAN_ITEM li ON l.LoanID = li.LoanID "
+            "JOIN EQUIPMENT e ON li.EquipmentID = e.EquipmentID "
+            "ORDER BY l.LoanDate DESC, l.LoanID, e.EquipmentID");
+        set_status(current_table);
+    };
+
+    auto load_report_2biv = [&]() {
+        current_title = "Report 2(b)(iv): Overdue Equipment Items";
+        current_table = db.select(
+            "SELECT l.LoanID, b.BorrowerName, b.BorrowerEmail, b.BorrowerPhone, "
+            "e.EquipmentID, e.Model, li.DueDate, "
+            "DATEDIFF(CURDATE(), li.DueDate) AS DaysOverdue "
+            "FROM LOAN l "
+            "JOIN BORROWER b ON l.BorrowerID = b.BorrowerID "
+            "JOIN LOAN_ITEM li ON l.LoanID = li.LoanID "
+            "JOIN EQUIPMENT e ON li.EquipmentID = e.EquipmentID "
+            "WHERE li.ReturnDate IS NULL AND li.DueDate < CURDATE() "
+            "ORDER BY DaysOverdue DESC, l.LoanID");
+        set_status(current_table);
+    };
+
+    auto load_report_2bv = [&]() {
+        current_title = "Report 2(b)(v): Quarterly Loans Summary (2026)";
+        current_table = db.select(
+            "SELECT YEAR(l.LoanDate) AS LoanYear, "
+            "CONCAT('Q', QUARTER(l.LoanDate)) AS LoanQuarter, "
+            "t.TypeName AS EquipmentType, b.BorrowerType, "
+            "COUNT(DISTINCT l.LoanID) AS TotalLoans, "
+            "COUNT(li.EquipmentID) AS TotalItemsIssued "
+            "FROM LOAN l "
+            "JOIN BORROWER b ON l.BorrowerID = b.BorrowerID "
+            "JOIN LOAN_ITEM li ON l.LoanID = li.LoanID "
+            "JOIN EQUIPMENT e ON li.EquipmentID = e.EquipmentID "
+            "JOIN EQUIPMENT_TYPE t ON e.TypeID = t.TypeID "
+            "WHERE l.LoanDate BETWEEN '2026-01-01' AND '2026-12-31' "
+            "GROUP BY YEAR(l.LoanDate), QUARTER(l.LoanDate), t.TypeName, b.BorrowerType "
+            "ORDER BY LoanYear, QUARTER(l.LoanDate), EquipmentType, b.BorrowerType");
         set_status(current_table);
     };
 
@@ -380,9 +466,8 @@ int main() {
                 load_equipment();
             break;
         }
-        case 202: { // Update Equipment
+        case 202: { // Update Equipment (ConditionStatus only)
             std::string sql = "UPDATE EQUIPMENT SET ConditionStatus=" + esc(1) +
-                              ", AvailabilityStatus=" + esc(2) +
                               " WHERE EquipmentID=" + esc(0);
             mysql_close(conn);
             conn = nullptr;
@@ -431,54 +516,282 @@ int main() {
                 load_officers();
             break;
         }
-        case 401: { // Create Loan + Item
-            std::vector<std::string> stmts = {
-                "INSERT INTO LOAN VALUES (" + esc(0) + ", " + esc(1) + ", " +
-                    esc(2) + ", " + esc(3) + ")",
-                "INSERT INTO LOAN_ITEM (LoanID, EquipmentID, DueDate) VALUES "
-                "(" +
-                    esc(0) + ", " + esc(4) + ", " + esc(5) + ")",
-                "UPDATE EQUIPMENT SET AvailabilityStatus='On Loan' WHERE "
-                "EquipmentID=" +
-                    esc(4),
+        case 401: { // Create Loan + Items (multi-item, row-locked)
+            std::vector<std::string> eq_ids;
+            {
+                std::string cur;
+                for (char c : modal.values[4]) {
+                    if (c == ',') {
+                        size_t a = cur.find_first_not_of(" \t");
+                        size_t b = cur.find_last_not_of(" \t");
+                        if (a != std::string::npos)
+                            eq_ids.push_back(cur.substr(a, b - a + 1));
+                        cur.clear();
+                    } else {
+                        cur.push_back(c);
+                    }
+                }
+                size_t a = cur.find_first_not_of(" \t");
+                size_t b = cur.find_last_not_of(" \t");
+                if (a != std::string::npos)
+                    eq_ids.push_back(cur.substr(a, b - a + 1));
+            }
+            if (eq_ids.empty()) {
+                mysql_close(conn);
+                conn = nullptr;
+                r = {false, "Please enter at least one EquipmentID."};
+                break;
+            }
+            if (mysql_query(conn, "START TRANSACTION") != 0) {
+                r = {false, mysql_error(conn)};
+                mysql_close(conn);
+                conn = nullptr;
+                break;
+            }
+            bool tx_ok = true;
+            std::string tx_err;
+            auto esc_val = [&](const std::string& v) {
+                std::string buf(v.size() * 2 + 1, '\0');
+                unsigned long n = mysql_real_escape_string(
+                    conn, buf.data(), v.c_str(), v.size());
+                buf.resize(n);
+                return "'" + buf + "'";
             };
+            for (const auto& eq : eq_ids) {
+                std::string q =
+                    "SELECT AvailabilityStatus FROM EQUIPMENT WHERE EquipmentID=" +
+                    esc_val(eq) + " FOR UPDATE";
+                if (mysql_query(conn, q.c_str()) != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                    break;
+                }
+                MYSQL_RES* res = mysql_store_result(conn);
+                MYSQL_ROW row = res ? mysql_fetch_row(res) : nullptr;
+                if (!row) {
+                    if (res) mysql_free_result(res);
+                    tx_ok = false;
+                    tx_err = "EquipmentID '" + eq + "' not found.";
+                    break;
+                }
+                std::string avail = row[0] ? row[0] : "";
+                mysql_free_result(res);
+                if (avail != "Available") {
+                    tx_ok = false;
+                    tx_err = "Equipment '" + eq + "' is not Available (" + avail + ").";
+                    break;
+                }
+                std::string q2 =
+                    "SELECT 1 FROM LOAN_ITEM WHERE EquipmentID=" + esc_val(eq) +
+                    " AND ReturnDate IS NULL LIMIT 1 FOR UPDATE";
+                if (mysql_query(conn, q2.c_str()) != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                    break;
+                }
+                MYSQL_RES* res2 = mysql_store_result(conn);
+                bool has_active = res2 && mysql_fetch_row(res2) != nullptr;
+                if (res2) mysql_free_result(res2);
+                if (has_active) {
+                    tx_ok = false;
+                    tx_err = "Equipment '" + eq + "' already has an active loan.";
+                    break;
+                }
+            }
+            if (tx_ok) {
+                std::string ins_loan = "INSERT INTO LOAN VALUES (" + esc(0) +
+                                       ", " + esc(1) + ", " + esc(2) + ", " +
+                                       esc(3) + ")";
+                if (mysql_query(conn, ins_loan.c_str()) != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                }
+            }
+            if (tx_ok) {
+                for (const auto& eq : eq_ids) {
+                    std::string ins_item =
+                        "INSERT INTO LOAN_ITEM (LoanID, EquipmentID, DueDate) "
+                        "VALUES (" + esc(0) + ", " + esc_val(eq) + ", " +
+                        esc(5) + ")";
+                    std::string upd_eq =
+                        "UPDATE EQUIPMENT SET AvailabilityStatus='On Loan' "
+                        "WHERE EquipmentID=" + esc_val(eq);
+                    if (mysql_query(conn, ins_item.c_str()) != 0 ||
+                        mysql_query(conn, upd_eq.c_str()) != 0) {
+                        tx_ok = false;
+                        tx_err = mysql_error(conn);
+                        break;
+                    }
+                }
+            }
+            if (tx_ok) {
+                if (mysql_query(conn, "COMMIT") != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                }
+            } else {
+                mysql_query(conn, "ROLLBACK");
+            }
             mysql_close(conn);
             conn = nullptr;
-            r = db.execute_tx(stmts, "Created loan " + modal.values[0] +
-                                         " with item " + modal.values[4] + ".");
+            if (tx_ok)
+                r = {true, "Created loan " + modal.values[0] + " with " +
+                               std::to_string(eq_ids.size()) + " item(s)."};
+            else
+                r = {false, tx_err};
             if (r.ok)
                 load_loans();
             break;
         }
-        case 402: { // Record Item Return
-            std::vector<std::string> stmts = {
-                "UPDATE LOAN_ITEM SET ReturnDate=" + esc(2) +
+        case 402: { // Record Item Return (validated)
+            if (mysql_query(conn, "START TRANSACTION") != 0) {
+                r = {false, mysql_error(conn)};
+                mysql_close(conn);
+                conn = nullptr;
+                break;
+            }
+            bool tx_ok = true;
+            std::string tx_err;
+            std::string q =
+                "SELECT ReturnDate FROM LOAN_ITEM WHERE LoanID=" + esc(0) +
+                " AND EquipmentID=" + esc(1) + " FOR UPDATE";
+            if (mysql_query(conn, q.c_str()) != 0) {
+                tx_ok = false;
+                tx_err = mysql_error(conn);
+            } else {
+                MYSQL_RES* res = mysql_store_result(conn);
+                MYSQL_ROW row = res ? mysql_fetch_row(res) : nullptr;
+                if (!row) {
+                    tx_ok = false;
+                    tx_err = "Loan item not found for LoanID '" +
+                             modal.values[0] + "' and EquipmentID '" +
+                             modal.values[1] + "'.";
+                } else if (row[0] != nullptr) {
+                    tx_ok = false;
+                    tx_err = "Equipment '" + modal.values[1] + "' on loan '" +
+                             modal.values[0] + "' was already returned.";
+                }
+                if (res) mysql_free_result(res);
+            }
+            if (tx_ok) {
+                std::string u1 =
+                    "UPDATE LOAN_ITEM SET ReturnDate=" + esc(2) +
                     ", ReturnCondition=" + esc(3) + " WHERE LoanID=" + esc(0) +
-                    " AND EquipmentID=" + esc(1),
-                "UPDATE EQUIPMENT SET ConditionStatus=" + esc(3) +
+                    " AND EquipmentID=" + esc(1);
+                std::string u2 =
+                    "UPDATE EQUIPMENT SET ConditionStatus=" + esc(3) +
                     ", AvailabilityStatus='Available' WHERE EquipmentID=" +
-                    esc(1),
-            };
+                    esc(1);
+                if (mysql_query(conn, u1.c_str()) != 0 ||
+                    mysql_query(conn, u2.c_str()) != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                }
+            }
+            if (tx_ok) {
+                if (mysql_query(conn, "COMMIT") != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                }
+            } else {
+                mysql_query(conn, "ROLLBACK");
+            }
             mysql_close(conn);
             conn = nullptr;
-            r = db.execute_tx(stmts, "Recorded return for " + modal.values[1] +
-                                         " on loan " + modal.values[0] + ".");
+            if (tx_ok)
+                r = {true, "Recorded return for " + modal.values[1] +
+                               " on loan " + modal.values[0] + "."};
+            else
+                r = {false, tx_err};
             if (r.ok)
                 load_loans();
             break;
         }
-        case 403: { // Delete Loan
-            std::string sql = "DELETE FROM LOAN WHERE LoanID=" + esc(0);
+        case 403: { // Delete Loan (reset unreturned equipment to Available)
+            if (mysql_query(conn, "START TRANSACTION") != 0) {
+                r = {false, mysql_error(conn)};
+                mysql_close(conn);
+                conn = nullptr;
+                break;
+            }
+            bool tx_ok = true;
+            std::string tx_err;
+            std::vector<std::string> unreturned;
+            std::string q =
+                "SELECT EquipmentID FROM LOAN_ITEM WHERE LoanID=" + esc(0) +
+                " AND ReturnDate IS NULL FOR UPDATE";
+            if (mysql_query(conn, q.c_str()) != 0) {
+                tx_ok = false;
+                tx_err = mysql_error(conn);
+            } else {
+                MYSQL_RES* res = mysql_store_result(conn);
+                if (res) {
+                    MYSQL_ROW row;
+                    while ((row = mysql_fetch_row(res))) {
+                        if (row[0]) unreturned.emplace_back(row[0]);
+                    }
+                    mysql_free_result(res);
+                }
+            }
+            if (tx_ok) {
+                std::string del = "DELETE FROM LOAN WHERE LoanID=" + esc(0);
+                if (mysql_query(conn, del.c_str()) != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                } else if (mysql_affected_rows(conn) == 0) {
+                    tx_ok = false;
+                    tx_err = "LoanID '" + modal.values[0] + "' not found.";
+                }
+            }
+            if (tx_ok) {
+                for (const auto& eq : unreturned) {
+                    std::string buf(eq.size() * 2 + 1, '\0');
+                    unsigned long n = mysql_real_escape_string(
+                        conn, buf.data(), eq.c_str(), eq.size());
+                    buf.resize(n);
+                    std::string upd =
+                        "UPDATE EQUIPMENT SET AvailabilityStatus='Available' "
+                        "WHERE EquipmentID='" + buf + "'";
+                    if (mysql_query(conn, upd.c_str()) != 0) {
+                        tx_ok = false;
+                        tx_err = mysql_error(conn);
+                        break;
+                    }
+                }
+            }
+            if (tx_ok) {
+                if (mysql_query(conn, "COMMIT") != 0) {
+                    tx_ok = false;
+                    tx_err = mysql_error(conn);
+                }
+            } else {
+                mysql_query(conn, "ROLLBACK");
+            }
             mysql_close(conn);
             conn = nullptr;
-            r = db.execute(sql, "Deleted loan " + modal.values[0] + ".");
+            if (tx_ok)
+                r = {true, "Deleted loan " + modal.values[0] + "."};
+            else
+                r = {false, tx_err};
             if (r.ok)
                 load_loans();
             break;
         }
         case 501: { // Add Equipment Type
+            int days = 0;
+            try {
+                size_t pos = 0;
+                days = std::stoi(modal.values[2], &pos);
+                if (pos != modal.values[2].size() || days <= 0)
+                    throw std::invalid_argument("bad");
+            } catch (...) {
+                mysql_close(conn);
+                conn = nullptr;
+                r = {false, "StandardLoanDays must be a positive integer."};
+                break;
+            }
             std::string sql = "INSERT INTO EQUIPMENT_TYPE VALUES (" + esc(0) +
-                              ", " + esc(1) + ", " + modal.values[2] + ")";
+                              ", " + esc(1) + ", " + std::to_string(days) + ")";
             mysql_close(conn);
             conn = nullptr;
             r = db.execute(sql,
@@ -488,8 +801,20 @@ int main() {
             break;
         }
         case 502: { // Update Equipment Type
+            int days = 0;
+            try {
+                size_t pos = 0;
+                days = std::stoi(modal.values[2], &pos);
+                if (pos != modal.values[2].size() || days <= 0)
+                    throw std::invalid_argument("bad");
+            } catch (...) {
+                mysql_close(conn);
+                conn = nullptr;
+                r = {false, "StandardLoanDays must be a positive integer."};
+                break;
+            }
             std::string sql = "UPDATE EQUIPMENT_TYPE SET TypeName=" + esc(1) +
-                              ", StandardLoanDays=" + modal.values[2] +
+                              ", StandardLoanDays=" + std::to_string(days) +
                               " WHERE TypeID=" + esc(0);
             mysql_close(conn);
             conn = nullptr;
@@ -529,6 +854,16 @@ int main() {
         else if (selected_module == 4)
             load_types();
         else if (selected_module == 5)
+            load_report_2bi();
+        else if (selected_module == 6)
+            load_report_2bii();
+        else if (selected_module == 7)
+            load_report_2biii();
+        else if (selected_module == 8)
+            load_report_2biv();
+        else if (selected_module == 9)
+            load_report_2bv();
+        else if (selected_module == 10)
             screen.ExitLoopClosure()();
     };
 
@@ -544,7 +879,7 @@ int main() {
     };
     menu_opt.on_change = load_selected_module;
     menu_opt.on_enter = [&] {
-        if (selected_module == 5)
+        if (selected_module == 10)
             screen.ExitLoopClosure()();
         else
             load_selected_module();
@@ -581,9 +916,10 @@ int main() {
             open_form(301, "Add Officer",
                       {"OfficerID", "OfficerName", "OfficerEmail"});
         else if (selected_module == 3)
-            open_form(401, "Create Loan + Item",
+            open_form(401, "Create Loan + Items",
                       {"LoanID", "LoanDate (YYYY-MM-DD)", "BorrowerID",
-                       "OfficerID", "EquipmentID", "DueDate (YYYY-MM-DD)"});
+                       "OfficerID", "EquipmentIDs (comma-separated)",
+                       "DueDate (YYYY-MM-DD)"});
         else if (selected_module == 4)
             open_form(501, "Add Equipment Type",
                       {"TypeID", "TypeName", "StandardLoanDays"});
@@ -595,8 +931,7 @@ int main() {
                       {"BorrowerID", "New Phone", "New Email"});
         else if (selected_module == 1)
             open_form(202, "Update Equipment",
-                      {"EquipmentID", "New ConditionStatus",
-                       "New AvailabilityStatus (Available/On Loan)"});
+                      {"EquipmentID", "New ConditionStatus"});
         else if (selected_module == 2)
             open_form(302, "Update Officer",
                       {"OfficerID", "New OfficerName", "New OfficerEmail"});
