@@ -332,11 +332,15 @@ int main() {
         set_status(current_table);
     };
 
+    std::string report_start = "2026-01-01";
+    std::string report_end = "2026-12-31";
+
     auto load_report_2bv = [&]() {
-        current_title = "Report 2(b)(v): Quarterly Loans Summary (2026)";
+        current_title = "Report 2(b)(v): Quarterly & Annual Loans (" +
+                        report_start + " to " + report_end + ")";
         current_table = db.select(
             "SELECT YEAR(l.LoanDate) AS LoanYear, "
-            "CONCAT('Q', QUARTER(l.LoanDate)) AS LoanQuarter, "
+            "CONCAT('Q', QUARTER(l.LoanDate)) AS Period, "
             "t.TypeName AS EquipmentType, b.BorrowerType, "
             "COUNT(DISTINCT l.LoanID) AS TotalLoans, "
             "COUNT(li.EquipmentID) AS TotalItemsIssued "
@@ -345,9 +349,22 @@ int main() {
             "JOIN LOAN_ITEM li ON l.LoanID = li.LoanID "
             "JOIN EQUIPMENT e ON li.EquipmentID = e.EquipmentID "
             "JOIN EQUIPMENT_TYPE t ON e.TypeID = t.TypeID "
-            "WHERE l.LoanDate BETWEEN '2026-01-01' AND '2026-12-31' "
+            "WHERE l.LoanDate BETWEEN '" + report_start + "' AND '" + report_end + "' "
             "GROUP BY YEAR(l.LoanDate), QUARTER(l.LoanDate), t.TypeName, b.BorrowerType "
-            "ORDER BY LoanYear, QUARTER(l.LoanDate), EquipmentType, b.BorrowerType");
+            "UNION ALL "
+            "SELECT YEAR(l.LoanDate) AS LoanYear, "
+            "'ANNUAL' AS Period, "
+            "t.TypeName AS EquipmentType, b.BorrowerType, "
+            "COUNT(DISTINCT l.LoanID) AS TotalLoans, "
+            "COUNT(li.EquipmentID) AS TotalItemsIssued "
+            "FROM LOAN l "
+            "JOIN BORROWER b ON l.BorrowerID = b.BorrowerID "
+            "JOIN LOAN_ITEM li ON l.LoanID = li.LoanID "
+            "JOIN EQUIPMENT e ON li.EquipmentID = e.EquipmentID "
+            "JOIN EQUIPMENT_TYPE t ON e.TypeID = t.TypeID "
+            "WHERE l.LoanDate BETWEEN '" + report_start + "' AND '" + report_end + "' "
+            "GROUP BY YEAR(l.LoanDate), t.TypeName, b.BorrowerType "
+            "ORDER BY LoanYear, Period, EquipmentType, b.BorrowerType");
         set_status(current_table);
     };
 
@@ -419,8 +436,20 @@ int main() {
                 "INSERT INTO BORROWER VALUES (" + esc(0) + ", " + esc(1) +
                 ", " + esc(2) + ", " + esc(3) + ", " + esc(4) + ")"};
             if (btype == "Student") {
+                int study_year = 0;
+                try {
+                    size_t pos = 0;
+                    study_year = std::stoi(modal.values[6], &pos);
+                    if (pos != modal.values[6].size() || study_year <= 0)
+                        throw std::invalid_argument("bad");
+                } catch (...) {
+                    mysql_close(conn);
+                    conn = nullptr;
+                    r = {false, "StudyYear must be a positive integer."};
+                    break;
+                }
                 stmts.push_back("INSERT INTO STUDENT VALUES (" + esc(0) + ", " +
-                                esc(5) + ", " + modal.values[6] + ")");
+                                esc(5) + ", " + std::to_string(study_year) + ")");
             } else {
                 stmts.push_back("INSERT INTO STAFF VALUES (" + esc(0) + ", " +
                                 esc(5) + ", " + esc(6) + ")");
@@ -453,12 +482,12 @@ int main() {
                 load_borrowers();
             break;
         }
-        case 201: { // Add Equipment
+        case 201: { // Add Equipment (always starts Available)
             std::string sql =
                 "INSERT INTO EQUIPMENT (EquipmentID, SerialNumber, Model, "
                 "ConditionStatus, AvailabilityStatus, TypeID) VALUES (" +
-                esc(0) + ", " + esc(1) + ", " + esc(2) + ", " + esc(3) + ", " +
-                esc(4) + ", " + esc(5) + ")";
+                esc(0) + ", " + esc(1) + ", " + esc(2) + ", " + esc(3) +
+                ", 'Available', " + esc(4) + ")";
             mysql_close(conn);
             conn = nullptr;
             r = db.execute(sql, "Added equipment " + modal.values[0] + ".");
@@ -542,6 +571,7 @@ int main() {
                 r = {false, "Please enter at least one EquipmentID."};
                 break;
             }
+            std::sort(eq_ids.begin(), eq_ids.end());
             if (mysql_query(conn, "START TRANSACTION") != 0) {
                 r = {false, mysql_error(conn)};
                 mysql_close(conn);
@@ -653,8 +683,10 @@ int main() {
             bool tx_ok = true;
             std::string tx_err;
             std::string q =
-                "SELECT ReturnDate FROM LOAN_ITEM WHERE LoanID=" + esc(0) +
-                " AND EquipmentID=" + esc(1) + " FOR UPDATE";
+                "SELECT li.ReturnDate, l.LoanDate FROM LOAN_ITEM li "
+                "JOIN LOAN l ON l.LoanID = li.LoanID "
+                "WHERE li.LoanID=" + esc(0) +
+                " AND li.EquipmentID=" + esc(1) + " FOR UPDATE";
             if (mysql_query(conn, q.c_str()) != 0) {
                 tx_ok = false;
                 tx_err = mysql_error(conn);
@@ -670,6 +702,11 @@ int main() {
                     tx_ok = false;
                     tx_err = "Equipment '" + modal.values[1] + "' on loan '" +
                              modal.values[0] + "' was already returned.";
+                } else if (row[1] != nullptr && modal.values[2] < std::string(row[1])) {
+                    tx_ok = false;
+                    tx_err = "ReturnDate (" + modal.values[2] +
+                             ") cannot be before LoanDate (" +
+                             std::string(row[1]) + ").";
                 }
                 if (res) mysql_free_result(res);
             }
@@ -835,6 +872,15 @@ int main() {
                 load_types();
             break;
         }
+        case 601: { // Report 2(b)(v) Date Range
+            report_start = modal.values[0];
+            report_end = modal.values[1];
+            mysql_close(conn);
+            conn = nullptr;
+            load_report_2bv();
+            modal.active = false;
+            return;
+        }
         }
         if (conn)
             mysql_close(conn);
@@ -910,8 +956,7 @@ int main() {
         else if (selected_module == 1)
             open_form(201, "Add Equipment",
                       {"EquipmentID", "SerialNumber", "Model",
-                       "ConditionStatus",
-                       "AvailabilityStatus (Available/On Loan)", "TypeID"});
+                       "ConditionStatus", "TypeID"});
         else if (selected_module == 2)
             open_form(301, "Add Officer",
                       {"OfficerID", "OfficerName", "OfficerEmail"});
@@ -942,6 +987,9 @@ int main() {
         else if (selected_module == 4)
             open_form(502, "Update Equipment Type",
                       {"TypeID", "New TypeName", "New StandardLoanDays"});
+        else if (selected_module == 9)
+            open_form(601, "Report 2(b)(v) Date Range",
+                      {"StartDate (YYYY-MM-DD)", "EndDate (YYYY-MM-DD)"});
     }, btn_opt);
 
     auto btn_delete = Button("Delete", [&] {

@@ -1,28 +1,54 @@
 # Campus Equipment Loan Management System
 
-## 1. Load the database (MariaDB server running, inside sql/)
-    sudo mysql < 01_setup_db.sql
-    sudo mysql CampusLoanDB < 03_reports_2b.sql
+A C++17 / FTXUI terminal application backed by MariaDB/MySQL.
 
-`01` resets the database, so run it again for a fresh start.
-`01` already creates the history table and trigger, so `02` stops with
-"table already exists". To still run its test query:
+## 1. Load the Database
 
-    sudo mysql --force CampusLoanDB < 02_time_variant_1c.sql
+Make sure MariaDB/MySQL is running, then load the schema and sample data from `sql/`:
 
-(`--force` carries on past the errors.)
+```bash
+mysql -u root < sql/01_setup_db.sql
+```
 
-`04` adds loan L007, so run it once per fresh setup.
-`05` is the two terminal locking demo: paste it step by step into two sessions.
-Running it as a file only runs the Session 1 lines.
+*(If using XAMPP on Linux, use `/opt/lampp/bin/mysql -u root < sql/01_setup_db.sql`.)*
 
-## 2. Run the app
-    sudo ./bin/campus_loan_linux_x86_64
+Other SQL scripts in `sql/`:
+- `01_setup_db.sql` — Resets and creates `CampusLoanDB`, tables, triggers, and seed data.
+- `02_time_variant_1c.sql` — Time-variant history test query (`mysql --force CampusLoanDB < sql/02_time_variant_1c.sql`).
+- `03_reports_2b.sql` — Standalone SQL versions of the 2(b) reports (also built into the app's sidebar).
+- `04_transactions_2ci.sql` — Transaction demo (adds loan `L007`; run once per fresh setup).
+- `05_locking_2cii.sql` — Two-terminal locking demo (paste step by step into two `mysql` sessions).
 
-## 3. Or build it yourself (Ubuntu/Debian, needs internet the first time)
-    sudo apt install g++ cmake git pkg-config libmariadb-dev libmariadb-dev-compat mariadb-server
-    cmake -B build
-    cmake --build build
-    sudo ./build/campus_loan
+## 2. Build & Run
 
-The app connects to localhost as root with an empty password (see DbConfig in src/main.cpp).
+### Linux (Ubuntu / Debian)
+```bash
+sudo apt update
+sudo apt install -y g++ cmake git pkg-config libmariadb-dev libmariadb-dev-compat mariadb-server
+cmake -B build
+cmake --build build -j$(nproc)
+./build/campus_loan
+```
+*(If using XAMPP on Linux and you see a `/run/mysqld/mysqld.sock` error, symlink XAMPP's socket: `sudo mkdir -p /run/mysqld && sudo ln -sf /opt/lampp/var/mysql/mysql.sock /run/mysqld/mysqld.sock`.)*
+
+### macOS (Homebrew)
+```bash
+brew install cmake pkg-config mariadb-connector-c mariadb
+brew services start mariadb
+cmake -B build
+cmake --build build -j$(sysctl -n hw.ncpu)
+./build/campus_loan
+```
+
+### Windows (MSYS2 / MinGW64)
+1. Install [MSYS2](https://www.msys2.org/) and open the **MSYS2 MinGW 64-bit** terminal.
+2. Install dependencies and build:
+   ```bash
+   pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-pkgconf mingw-w64-x86_64-libmariadbclient
+   cmake -B build -G "MinGW Makefiles"
+   cmake --build build -j%NUMBER_OF_PROCESSORS%
+   ./build/campus_loan.exe
+   ```
+
+## Configuration
+The app connects to `localhost` as `root` with an empty password on `CampusLoanDB` (see `DbConfig` in `src/main.cpp`).
