@@ -25,6 +25,8 @@ Other SQL scripts in `sql/`:
 ```bash
 sudo apt update
 sudo apt install -y g++ cmake git pkg-config libmariadb-dev libmariadb-dev-compat mariadb-server
+sudo systemctl start mariadb
+sudo mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD(''); FLUSH PRIVILEGES;"
 cmake -B build
 cmake --build build -j$(nproc)
 ./build/campus_loan
