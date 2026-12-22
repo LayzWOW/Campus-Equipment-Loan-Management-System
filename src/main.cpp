@@ -225,10 +225,8 @@ int main() {
     };
     int selected_module = 0;
     std::vector<std::string> report_names = {
-        "2(b)(i) Borrowers Summary",
-        "2(b)(ii) Equipment Details",
-        "2(b)(iii) Loan Records",
-        "2(b)(iv) Overdue Items",
+        "2(b)(i) Borrowers Summary",  "2(b)(ii) Equipment Details",
+        "2(b)(iii) Loan Records",     "2(b)(iv) Overdue Items",
         "2(b)(v) Quarterly & Annual",
     };
     int selected_report = 0;
@@ -1064,10 +1062,9 @@ int main() {
     auto btn_hist = Button("History", [&] { load_equipment_hist(); }, btn_opt);
 
     auto report_dropdown = Dropdown(&report_names, &selected_report);
-    auto actions_row =
-        Container::Horizontal({btn_toggle_sidebar, btn_list, btn_add,
-                               btn_update, btn_delete, btn_hist,
-                               Maybe(report_dropdown, &is_reports_mode)});
+    auto actions_row = Container::Horizontal(
+        {btn_toggle_sidebar, btn_list, btn_add, btn_update, btn_delete,
+         btn_hist, Maybe(report_dropdown, &is_reports_mode)});
     auto btn_submit = Button("Submit", submit_form, btn_opt);
     auto btn_cancel = Button("Cancel", [&] { modal.active = false; }, btn_opt);
     auto modal_buttons = Container::Horizontal({btn_submit, btn_cancel});
